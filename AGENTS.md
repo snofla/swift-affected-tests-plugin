@@ -9,6 +9,19 @@ differences:
 - **There are no rows here.** Work comes from a row of swift-affected-tests,
   and its commits carry that row's tag (`FEAT-<5-digit number>:`), or
   `TECHNICAL:` for housekeeping.
+- **The README is for the plugin's users** (row 49 there): what the plugin
+  does, adding it, running it, the first run and troubleshooting. How this
+  repository maintains itself is described here, not there. Its examples are
+  output of real runs, through the plugin from GitHub, in a sample package
+  with a `Core` target, a `Feature` target that depends on it, and a test
+  target for each, run in the `swift:6.2` image; when a release changes what
+  the tool prints, run them again and take the new output. The reference for
+  the options and the output stays in swift-affected-tests' README, which
+  this one links to.
+- **The tool is the release's binary**, built with swift-syntax, so its
+  default scanner is `SyntaxScanner`. Measured on Linux, a sample package's
+  first run took 8 s this way, against about 64 s building the tool from
+  swift-affected-tests' source.
 - **The plugin's source is never edited here.** It is written in
   swift-affected-tests and copied from a release, byte for byte;
   `Scripts/check-plugin-source.sh` compares it with the release that
