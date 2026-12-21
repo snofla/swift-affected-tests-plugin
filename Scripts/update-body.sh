@@ -23,5 +23,5 @@ Points the package at [release $version](https://github.com/snofla/swift-affecte
 ## Still to come
 
 - **CI:** a pull request that this workflow opens starts no workflow, so the workflow started CI on the branch itself. Its checks show below once they run.
-- **The tag:** after merging, tag the merge commit \`$version\`. CI on the tag checks that it names the release that Package.swift points at.
+- **The tag:** once this is merged, the Tag workflow tags the merge commit \`$version\` with the deploy key, and CI on the tag checks it again. If the workflow reports that the secret \`TAG_DEPLOY_KEY\` is missing, tag the merge commit by hand.
 EOF

@@ -25,12 +25,26 @@ differences:
   that the workflow's token opens starts no workflow, so the workflow starts
   CI on the branch itself (`workflow_dispatch`), which runs the plugin from a
   sample package on macOS and on Linux, x86_64 and aarch64
-  (`Scripts/check-plugin.sh`). Once the Maintainer has merged it, the
-  Maintainer tags the merge commit with the same version, and CI on the tag
-  checks that it names the release `Package.swift` points at. Run the script
-  by hand only to repair what the workflow can't.
+  (`Scripts/check-plugin.sh`). Run the script by hand only to repair what
+  the workflow can't.
+- **The Maintainer merges that pull request, and `.github/workflows/tag.yml`
+  tags the merge commit** with the version `Package.swift` points at, after
+  every push to main whose version has no tag yet. The Version ruleset lets
+  only admins and deploy keys create version tags, so the workflow pushes the
+  tag with a deploy key with write access, whose private key is the secret
+  `TAG_DEPLOY_KEY`; the Maintainer chose this on 2026-12-21, over the
+  Maintainer tagging by hand. A tag pushed with the key starts CI, whose Tag
+  job checks that it names the release `Package.swift` points at. If the
+  secret is missing, the workflow fails and says so; tag the merge commit by
+  hand then.
+- **Setting up the key, once:** `ssh-keygen -t ed25519 -N "" -C tag-workflow
+  -f tag-key`; add `tag-key.pub` under Settings, Deploy keys, with *Allow
+  write access*; add the contents of `tag-key` as the Actions secret
+  `TAG_DEPLOY_KEY`; add *Deploy keys* to the Version ruleset's bypass list;
+  then delete both files.
 - **Only the Maintainer merges**, with a merge commit, and only the
-  Maintainer tags; rulesets on `main` and on `[0-9]*` tags enforce it.
+  Maintainer and the Tag workflow tag; rulesets on `main` and on `[0-9]*`
+  tags enforce it.
 - **Commits, pull requests and comments** follow swift-affected-tests'
   *Commits*: the session's `Co-Authored-By:` trailer and no `Claude-Session:`
   line, no session link in a pull request, and `-- Claude` at the end of a

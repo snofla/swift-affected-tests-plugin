@@ -1,0 +1,64 @@
+# After each push to main, tags the commit with the release of
+# swift-affected-tests that Package.swift points at, unless that version is
+# tagged already: merging the Update workflow's pull request is then the last
+# step of taking a release. The Version ruleset lets only admins and deploy
+# keys create version tags, so the tag is pushed with a deploy key that has
+# write access, kept in the secret TAG_DEPLOY_KEY. A tag pushed that way
+# starts CI, whose Tag job checks it again. Row 47 of swift-affected-tests.
+name: Tag
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tag
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tag:
+    name: Tag the release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Find the version, and whether it is tagged
+        id: version
+        run: |
+          version="$(Scripts/package-version.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if tagged="$(git ls-remote --exit-code --tags origin "refs/tags/$version")"; then
+              echo "::notice::$version is tagged already, at ${tagged:0:7}."
+              echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+              echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Tag this commit and push the tag with the deploy key
+        if: steps.version.outputs.needed == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          DEPLOY_KEY: ${{ secrets.TAG_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -z "$DEPLOY_KEY" ]]; then
+              echo "::error::The secret TAG_DEPLOY_KEY is missing; tag $GITHUB_SHA as $VERSION by hand, or add the key (AGENTS.md)."
+              exit 1
+          fi
+          ssh="$RUNNER_TEMP/ssh"
+          mkdir -m 700 "$ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$ssh/key"
+          chmod 600 "$ssh/key"
+          # GitHub's host keys as its API publishes them over HTTPS, so that
+          # nothing is trusted on first use.
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$ssh/known_hosts"
+          [[ -s "$ssh/known_hosts" ]]
+          export GIT_SSH_COMMAND="ssh -i $ssh/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$ssh/known_hosts -o StrictHostKeyChecking=yes"
+          git tag "$VERSION" "$GITHUB_SHA"
+          git push "git@github.com:$GITHUB_REPOSITORY.git" "refs/tags/$VERSION"
+          echo "::notice::Tagged $GITHUB_SHA as $VERSION."
