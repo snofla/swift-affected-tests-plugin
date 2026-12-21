@@ -1,0 +1,52 @@
+# Checks that the plugin's source is the release's, and runs the plugin from a
+# sample package that depends on this one, on macOS and on Linux, x86_64 and
+# aarch64: SwiftPM downloads the release's artifact bundle and the plugin runs
+# its tool. Runs on every pull request and every push to main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  source:
+    name: Plugin source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compare the plugin with the release's
+        run: Scripts/check-plugin-source.sh
+
+  macos:
+    name: macOS
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Select the newest Xcode with Swift 6.2
+        run: Scripts/select-xcode.sh 6.2 >> "$GITHUB_ENV"
+      - name: Run the plugin from a sample package
+        run: Scripts/check-plugin.sh
+
+  linux:
+    name: Linux (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    container: swift:6.2.4
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Run the plugin from a sample package
+        run: Scripts/check-plugin.sh
