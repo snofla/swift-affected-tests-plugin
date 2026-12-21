@@ -9,7 +9,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-version="$(sed -nE 's#.*/releases/download/([^/]+)/affected-tests-[^/]+\.artifactbundle\.zip".*#\1#p' "$here/Package.swift")"
+version="$("$here/Scripts/package-version.sh")"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
