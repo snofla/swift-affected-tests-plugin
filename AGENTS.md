@@ -21,12 +21,16 @@ differences:
   <version>` sets the binary target's URL and checksum, taking the checksum
   from the release's `SHA256SUMS` and checking the download against it, and
   replaces `Plugins/AffectedTestsPlugin` with the one at the release's tag;
-  the workflow also verifies the bundle's build provenance. A pull request
-  that the workflow's token opens starts no workflow, so the workflow starts
-  CI on the branch itself (`workflow_dispatch`), which runs the plugin from a
-  sample package on macOS and on Linux, x86_64 and aarch64
-  (`Scripts/check-plugin.sh`). Run the script by hand only to repair what
-  the workflow can't.
+  the workflow also verifies the bundle's build provenance. GitHub starts
+  CI on the pull request, but holds it until the Maintainer approves it,
+  because a bot opened it: **Approve and run** on the pull request's page.
+  CI then runs the plugin from a sample package on macOS and on Linux,
+  x86_64 and aarch64 (`Scripts/check-plugin.sh`), and the merge waits for
+  its five required checks. With 0.1.2, a CI run that the workflow started
+  itself, with `workflow_dispatch`, passed all five, and the pull request
+  stayed blocked until the held run was approved, so the workflow no longer
+  starts one. Run the script by hand only to repair what the workflow
+  can't.
 - **The Maintainer merges that pull request, and `.github/workflows/tag.yml`
   tags the merge commit** with the version `Package.swift` points at, after
   every push to main whose version has no tag yet. The Version ruleset lets

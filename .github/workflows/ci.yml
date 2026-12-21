@@ -2,9 +2,9 @@
 # sample package that depends on this one, on macOS and on Linux, x86_64 and
 # aarch64: SwiftPM downloads the release's artifact bundle and the plugin runs
 # its tool. Runs on every pull request, every push to main and every version
-# tag, which must name the release that Package.swift points at. The Update
-# workflow starts it on the branch of a pull request it opens, which starts no
-# workflow of its own.
+# tag, which must name the release that Package.swift points at, and by hand
+# from the Actions tab. On a pull request the Update workflow opens, GitHub
+# holds it until the Maintainer approves it.
 name: CI
 
 on:
