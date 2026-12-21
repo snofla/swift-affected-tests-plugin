@@ -1,0 +1,91 @@
+# After each release of swift-affected-tests, opens the pull request that
+# points this package at it, so that nothing is copied by hand:
+# Scripts/update-to-release.sh takes the bundle's checksum from the release's
+# SHA256SUMS and the plugin's source from its tag, and this workflow verifies
+# the bundle's build provenance. A pull request opened with this workflow's
+# token starts no workflow of its own, so it starts CI on the branch itself.
+# Runs daily, and by hand from the Actions tab. Row 47 of swift-affected-tests.
+name: Update
+
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to take, such as 0.1.2; empty takes the newest
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: update
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update:
+    name: Update
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REQUESTED: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Find the release to take
+        id: release
+        run: |
+          version="${REQUESTED:-$(gh api repos/snofla/swift-affected-tests/releases/latest --jq .tag_name)}"
+          current="$(Scripts/package-version.sh)"
+          branch="update/$version"
+          {
+              echo "version=$version"
+              echo "branch=$branch"
+          } >> "$GITHUB_OUTPUT"
+          if [[ "$version" == "$current" ]]; then
+              echo "::notice::The package is at release $version already."
+              echo "needed=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$(printf '%s\n' "$current" "$version" | sort -V | tail -n 1)" != "$version" ]]; then
+              echo "::error::Release $version is older than $current, which the package is at."
+              exit 1
+          elif git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+              echo "::notice::The branch $branch exists already; delete it to open the pull request again."
+              echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+              echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Point the package at the release
+        if: steps.release.outputs.needed == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: BUNDLE="$RUNNER_TEMP/bundle.zip" Scripts/update-to-release.sh "$VERSION"
+      - name: Verify the bundle's build provenance
+        if: steps.release.outputs.needed == 'true'
+        run: gh attestation verify "$RUNNER_TEMP/bundle.zip" --repo snofla/swift-affected-tests
+      - name: Check the plugin's source
+        if: steps.release.outputs.needed == 'true'
+        run: Scripts/check-plugin-source.sh
+      - name: Open the pull request and start CI on it
+        if: steps.release.outputs.needed == 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          BRANCH: ${{ steps.release.outputs.branch }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$BRANCH"
+          git add -A
+          git commit -m "TECHNICAL: take release $VERSION of swift-affected-tests"
+          git push origin "$BRANCH"
+          Scripts/update-body.sh "$VERSION" > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$BRANCH" \
+              --title "TECHNICAL: take release $VERSION of swift-affected-tests" \
+              --body-file "$RUNNER_TEMP/body.md"
+          gh workflow run ci.yml --ref "$BRANCH"
