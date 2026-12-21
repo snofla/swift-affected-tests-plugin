@@ -34,6 +34,11 @@ swift package affected-tests --base origin/main --explain
   swift-affected-tests, and names that release's artifact bundle in
   `Package.swift`, by URL and checksum. The plugin's source is that release's,
   byte for byte; CI checks it.
+- **A new release arrives here by itself.** A daily workflow finds it and
+  opens the pull request that takes it, with the checksum from the release's
+  `SHA256SUMS`, the bundle's build provenance verified, and the plugin's
+  source from the release's tag. Once that pull request is merged, the merge
+  commit is tagged with the same version.
 - **The tool is the release's binary**, built with swift-syntax, so its
   default scanner is `SyntaxScanner`.
 - **To build the tool from source instead**, or to use its libraries, depend

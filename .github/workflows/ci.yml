@@ -1,13 +1,18 @@
 # Checks that the plugin's source is the release's, and runs the plugin from a
 # sample package that depends on this one, on macOS and on Linux, x86_64 and
 # aarch64: SwiftPM downloads the release's artifact bundle and the plugin runs
-# its tool. Runs on every pull request and every push to main.
+# its tool. Runs on every pull request, every push to main and every version
+# tag, which must name the release that Package.swift points at. The Update
+# workflow starts it on the branch of a pull request it opens, which starts no
+# workflow of its own.
 name: CI
 
 on:
   push:
     branches: [main]
+    tags: ['[0-9]*']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,6 +30,45 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Compare the plugin with the release's
         run: Scripts/check-plugin-source.sh
+
+  update:
+    name: Update script
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Update to the release the package is at, which changes nothing
+        run: |
+          version="$(Scripts/package-version.sh)"
+          Scripts/update-to-release.sh "$version"
+          git status --short
+          git diff --exit-code
+          [[ -z "$(git status --porcelain)" ]]
+      - name: Refuse a release without an artifact bundle
+        run: |
+          if Scripts/update-to-release.sh 0.1.0; then
+              echo "::error::Release 0.1.0 has no artifact bundle, and the script took it."
+              exit 1
+          fi
+          git diff --exit-code
+
+  tag:
+    name: Tag
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check that the tag names the release Package.swift points at
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(Scripts/package-version.sh)"
+          if [[ "$TAG" != "$version" ]]; then
+              echo "::error::The tag $TAG is on a commit whose Package.swift points at release $version."
+              exit 1
+          fi
+          echo "The tag $TAG names the release Package.swift points at."
 
   macos:
     name: macOS
