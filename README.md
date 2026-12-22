@@ -91,11 +91,14 @@ rules, the output formats and the tool's limits are explained in
 ## Run only those tests
 
 Save the output first, so that an error stops the script, then read it into
-an array, so that the shell neither splits the pattern nor expands `.*`:
+an array, so that the shell neither splits the pattern nor expands `.*`. Save
+it outside your repository: a new file in it counts as an untracked change,
+which, without `--base` and with `--run-all-on-unowned`, runs every test.
 
 ```sh
-swift package affected-tests --base origin/main > affected.txt || exit 1
-mapfile -t args < affected.txt   # bash 4 or later
+affected=$(mktemp)
+swift package affected-tests --base origin/main > "$affected" || exit 1
+mapfile -t args < "$affected"   # bash 4 or later
 swift test "${args[@]}"
 ```
 
@@ -109,8 +112,9 @@ macOS comes with bash 3.2, which has no `mapfile`. There, and in zsh, read
 the lines one by one:
 
 ```sh
-swift package affected-tests --base origin/main > affected.txt || exit 1
-args=(); while IFS= read -r line; do args+=("$line"); done < affected.txt
+affected=$(mktemp)
+swift package affected-tests --base origin/main > "$affected" || exit 1
+args=(); while IFS= read -r line; do args+=("$line"); done < "$affected"
 swift test "${args[@]}"
 ```
 
@@ -122,10 +126,10 @@ that the comparison with `main` has the history it needs:
   with:
     fetch-depth: 0
 - name: Select the affected tests
-  run: swift package affected-tests --base origin/main > affected.txt
+  run: swift package affected-tests --base origin/main > "$RUNNER_TEMP/affected.txt"
 - name: Run them
   run: |
-    args=(); while IFS= read -r line; do args+=("$line"); done < affected.txt
+    args=(); while IFS= read -r line; do args+=("$line"); done < "$RUNNER_TEMP/affected.txt"
     swift test "${args[@]}"
 ```
 
@@ -149,6 +153,15 @@ that this version names, and checks it against the checksum in this
 package's manifest. Nothing is compiled, and swift-syntax isn't fetched.
 Later runs use the download, and SwiftPM keeps a copy in its cache, so a
 fresh `.build` gets it from there.
+
+Commit `Package.swift` and `Package.resolved` once the plugin is in them.
+Until then, a run that compares with `HEAD` sees them changed and runs every
+test:
+
+```console
+$ swift package affected-tests --explain
+Run all tests: Package.resolved changed.
+```
 
 On macOS, if your keychain holds a password for github.com, the download can
 show a dialog asking to let SwiftPM use it. The download needs no password:
@@ -186,14 +199,33 @@ No tests affected.
 Ignored (no target): README.md
 ```
 
-Pass `--run-all-on-unowned` to run every test when such a file changes. Also
-check what you compared: without `--base`, only uncommitted and untracked
+Pass `--run-all-on-unowned` to run every test when such a file changes in
+your package's folder. A changed file outside that folder, such as data that
+your tests read from the top of the repository or a local package beside
+yours, is ignored with the option too, so run every test after such a
+change:
+
+```console
+$ echo 5 > ../data/expected.txt
+$ swift package affected-tests --run-all-on-unowned --explain
+--skip
+.*
+No tests affected.
+Ignored (no target): …/data/expected.txt
+```
+
+Also check what you compared: without `--base`, only uncommitted and untracked
 changes count, so a change you've committed needs `--base origin/main`.
 
 **More is selected than you expected.** `--explain` says why. A change to
 `Package.swift` or `Package.resolved` runs every test. A test target's helper
 or fixture file, or a test file whose tests can't be named, runs that whole
 test target. swift-affected-tests' README lists the rules.
+
+**A test failed that wasn't selected.** A helper declared in a file that also
+holds tests doesn't count as a helper yet: changing it selects that file's
+tests, not those of the other files that use it. Move such a helper into a
+file of its own, or run that whole test target after changing it.
 
 **`error: no affected tests`, and the plugin exits with 1.** That's
 `--format regex` saying there is nothing to run: SwiftPM turns every
