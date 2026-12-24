@@ -18,7 +18,7 @@ Points the package at [release $version](https://github.com/snofla/swift-affecte
 
 - The binary target's checksum is the one the release's \`SHA256SUMS\` lists, and the downloaded bundle matched it.
 - \`gh attestation verify\` passed for the bundle against snofla/swift-affected-tests.
-- \`Plugins/AffectedTestsPlugin\` is the release tag's, file for file; \`Scripts/check-plugin-source.sh\` passed.
+- \`Plugins/AffectedTestsPlugin\`, and \`Documentation\` when the release has it, are the release tag's, file for file; \`Scripts/check-plugin-source.sh\` passed.
 
 ## Still to come
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Points the package at release VERSION of swift-affected-tests: sets the
 # binary target's URL and checksum in Package.swift, and replaces
-# Plugins/AffectedTestsPlugin with the release's. Nothing is copied by hand:
+# Plugins/AffectedTestsPlugin and Documentation with the release's; a release
+# without Documentation, as any before 0.2.0, leaves none. Nothing is copied by hand:
 # the checksum comes from the release's SHA256SUMS, and the downloaded bundle
 # must match it. The update workflow runs it; so can anyone.
 #
@@ -66,5 +67,9 @@ rm Package.swift.orig
 Scripts/fetch-release-plugin.sh "$version" "$scratch/release"
 rm -rf Plugins/AffectedTestsPlugin
 cp -R "$scratch/release/Plugins/AffectedTestsPlugin" Plugins/AffectedTestsPlugin
+rm -rf Documentation
+if [[ -d "$scratch/release/Documentation" ]]; then
+    cp -R "$scratch/release/Documentation" Documentation
+fi
 
 echo "updated to release $version: $name, checksum $checksum"
