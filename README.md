@@ -12,6 +12,7 @@ to compile.
 $ swift package affected-tests --explain
 --filter
 ^CoreTests\.(?:addsTwoNumbers)\(|^FeatureTests\.(?:DoubleTests)/
+Test declarations selected: 3 of 3
 Changed modules: Core
 Affected through dependencies: Feature
 CoreTests: addsTwoNumbers()
@@ -21,7 +22,8 @@ FeatureTests: DoubleTests
 ```
 
 Here a change to `Core` selects the tests that import `Core`, and the tests
-that import `Feature`, which depends on it.
+that import `Feature`, which depends on it: in this small package, all three
+of its tests.
 
 - [Add it to your package](#add-it-to-your-package)
 - [Find the affected tests](#find-the-affected-tests)
@@ -39,7 +41,7 @@ Add the plugin to your `Package.swift`'s dependencies; no target needs it:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/snofla/swift-affected-tests-plugin.git", from: "0.1.2"),
+    .package(url: "https://github.com/snofla/swift-affected-tests-plugin.git", from: "0.2.0"),
 ],
 ```
 
@@ -47,7 +49,7 @@ Check that it runs:
 
 ```console
 $ swift package affected-tests --version
-0.1.2
+0.2.0
 ```
 
 ## Find the affected tests
@@ -72,8 +74,9 @@ The output is one `swift test` argument per line:
 | *(nothing)* | run all tests |
 | `--skip` and `.*` | nothing is affected: run no tests |
 
-With `--explain`, the reasons follow the arguments: which modules changed,
-which depend on them, and why each test was chosen. Use it to look; leave it
+With `--explain`, the reasons follow the arguments: how many of the
+package's test declarations run, which modules changed, which depend on
+them, and why each test was chosen. Use it to look; leave it
 out when a script reads the output.
 
 When it can't tell what a change affects, the plugin runs everything, as for
@@ -82,10 +85,13 @@ a change to `Package.swift`:
 ```console
 $ swift package affected-tests --explain
 Run all tests: Package.swift changed.
+Test declarations selected: 3 of 3
 ```
 
-`swift package affected-tests --help` lists every option. The selection
-rules, the output formats and the tool's limits are explained in
+`swift package affected-tests --help` lists every option, and
+`--help map`, `--help cases`, `--help model` and `--help ci` print the
+topics that [Documentation](#documentation) holds. The selection rules, the
+output formats and the tool's limits are explained in
 [swift-affected-tests' README](https://github.com/snofla/swift-affected-tests#readme).
 
 ## Run only those tests
@@ -105,7 +111,7 @@ swift test "${args[@]}"
 ```console
 $ swift test "${args[@]}"
 …
-✔ Test run with 2 tests in 1 suite passed after 0.001 seconds.
+✔ Test run with 2 tests in 1 suite passed after 0.002 seconds.
 ```
 
 macOS comes with bash 3.2, which has no `mapfile`. There, and in zsh, read
@@ -132,6 +138,10 @@ that the comparison with `main` has the history it needs:
     args=(); while IFS= read -r line; do args+=("$line"); done < "$RUNNER_TEMP/affected.txt"
     swift test "${args[@]}"
 ```
+
+`swift package affected-tests --help ci` says the rest, with a whole
+workflow: which runs should select, and how to get the reasons into the log
+without passing them to `swift test`.
 
 Two shortcuts look fine but aren't:
 
@@ -161,6 +171,7 @@ test:
 ```console
 $ swift package affected-tests --explain
 Run all tests: Package.resolved changed.
+Test declarations selected: 3 of 3
 ```
 
 On macOS, if your keychain holds a password for github.com, the download can
@@ -183,8 +194,9 @@ that error:
 $ rm -rf .build/artifacts && swift package affected-tests --version
 error: ArtifactsArchive info.json not found at '…/.build/artifacts/swift-affected-tests-plugin/AffectedTestsBinary/affected-tests.artifactbundle'
 $ rm -rf .build && swift package affected-tests --version
-Fetched https://github.com/snofla/swift-affected-tests/releases/download/0.1.2/affected-tests-0.1.2.artifactbundle.zip from cache (2.98s)
-0.1.2
+…
+Fetched https://github.com/snofla/swift-affected-tests/releases/download/0.2.0/affected-tests-0.2.0.artifactbundle.zip from cache (2.52s)
+0.2.0
 ```
 
 **Nothing is selected (`--skip .*`), although you changed something.** Run
@@ -196,8 +208,13 @@ $ swift package affected-tests --explain
 --skip
 .*
 No tests affected.
+Test declarations selected: 0 of 3
 Ignored (no target): README.md
 ```
+
+Without `--explain`, the plugin warns on standard error instead, when nothing
+is selected and a changed file was ignored:
+`warning: no tests selected; 1 changed file belongs to no target and was ignored: README.md`.
 
 Pass `--run-all-on-unowned` to run every test when such a file changes in
 your package's folder. A changed file outside that folder, such as data that
@@ -211,8 +228,13 @@ $ swift package affected-tests --run-all-on-unowned --explain
 --skip
 .*
 No tests affected.
-Ignored (no target): …/data/expected.txt
+Test declarations selected: 0 of 3
+Ignored (no target): ../data/expected.txt
 ```
+
+Or declare what such a file affects in `.affected-tests.json`, at your
+package's root, and a change to it selects those tests:
+`swift package affected-tests --help map` says how.
 
 Also check what you compared: without `--base`, only uncommitted and untracked
 changes count, so a change you've committed needs `--base origin/main`.
@@ -220,12 +242,14 @@ changes count, so a change you've committed needs `--base origin/main`.
 **More is selected than you expected.** `--explain` says why. A change to
 `Package.swift` or `Package.resolved` runs every test. A test target's helper
 or fixture file, or a test file whose tests can't be named, runs that whole
-test target. swift-affected-tests' README lists the rules.
+test target. `swift package affected-tests --help cases` lists the cases,
+and how to narrow each, and swift-affected-tests' README lists the rules.
 
-**A test failed that wasn't selected.** A helper declared in a file that also
-holds tests doesn't count as a helper yet: changing it selects that file's
-tests, not those of the other files that use it. Move such a helper into a
-file of its own, or run that whole test target after changing it.
+**A test failed that wasn't selected.** Most often the test reads a file that
+no target holds, such as expected output or samples, or runs a program of
+your package, and no import shows that. Declare what such files affect in
+`.affected-tests.json`, and declare the program a dependency of the test
+target; `swift package affected-tests --help cases` says how, case by case.
 
 **`error: no affected tests`, and the plugin exits with 1.** That's
 `--format regex` saying there is nothing to run: SwiftPM turns every
