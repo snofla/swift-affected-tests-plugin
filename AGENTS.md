@@ -22,10 +22,12 @@ differences:
   default scanner is `SyntaxScanner`. Measured on Linux, a sample package's
   first run took 8 s this way, against about 64 s building the tool from
   swift-affected-tests' source.
-- **The plugin's source is never edited here.** It is written in
-  swift-affected-tests and copied from a release, byte for byte;
-  `Scripts/check-plugin-source.sh` compares it with the release that
-  `Package.swift` names.
+- **The plugin's source is never edited here, nor `Documentation/`.** Both
+  are written in swift-affected-tests and copied from a release, byte for
+  byte; `Scripts/check-plugin-source.sh` compares them with the release that
+  `Package.swift` names. `Documentation/` holds the release's help topics and
+  its overview, from 0.2.0 on; a release before that has none, and then
+  neither has this repository (row 74 there).
 - **After each release of swift-affected-tests, a pull request here** takes
   it, opened by `.github/workflows/update.yml` (row 47 there), not by hand.
   The workflow runs daily, and from the Actions tab with a version to take;

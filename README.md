@@ -236,6 +236,21 @@ plugin's failure into exit status 1. Use the default output or
 **`--changed-files -` fails.** SwiftPM gives a plugin no standard input.
 Write the list of changed paths to a file, and pass the file.
 
+## Documentation
+
+From release 0.2.0 on, [`Documentation/`](Documentation) holds the documents of
+the release this package is at, copied from it with each update:
+
+- What `swift package affected-tests --help <topic>` prints, one file per topic:
+  [`map`](Documentation/map.md), the file `.affected-tests.json` that declares
+  what a path affects; [`cases`](Documentation/cases.md), the cases where the
+  tool runs more tests than it needs, and how to resolve each;
+  [`model`](Documentation/model.md), the files `--model` reads; and
+  [`ci`](Documentation/ci.md), how to set up a CI job.
+- [`overview.html`](Documentation/overview.html), how the tool finds what a
+  change affects, with diagrams. GitHub shows an HTML file as its source, so
+  open it from a clone of this repository.
+
 ## When to use swift-affected-tests instead
 
 This package's version is the version of the tool it holds, and its plugin is
