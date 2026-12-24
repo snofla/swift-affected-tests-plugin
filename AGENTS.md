@@ -15,7 +15,13 @@ differences:
   output of real runs, through the plugin from GitHub, in a sample package
   with a `Core` target, a `Feature` target that depends on it, and a test
   target for each, run in the `swift:6.2` image; when a release changes what
-  the tool prints, run them again and take the new output. The reference for
+  the tool prints, run them again and take the new output. The version the
+  README names, where it adds the plugin, in the output of `--version` and in
+  the bundle's URL, is the one `Package.swift` points at: the update sets it,
+  and `Scripts/check-readme-version.sh`, which CI runs, fails on any other
+  version, except in a passage that names the release that brought
+  something, which the script lists (row 75 there). With the update alone,
+  the README said 0.1.2 until 0.2.0. The reference for
   the options and the output stays in swift-affected-tests' README, which
   this one links to.
 - **The tool is the release's binary**, built with swift-syntax, so its
@@ -34,8 +40,9 @@ differences:
   it does nothing when the package is at the newest release already, or when
   the branch `update/<version>` exists. `Scripts/update-to-release.sh
   <version>` sets the binary target's URL and checksum, taking the checksum
-  from the release's `SHA256SUMS` and checking the download against it, and
-  replaces `Plugins/AffectedTestsPlugin` with the one at the release's tag;
+  from the release's `SHA256SUMS` and checking the download against it, sets
+  the README's version, and replaces `Plugins/AffectedTestsPlugin` and
+  `Documentation/` with those at the release's tag;
   the workflow also verifies the bundle's build provenance. GitHub starts
   CI on the pull request, but holds it until the Maintainer approves it,
   because a bot opened it: **Approve and run** on the pull request's page.
