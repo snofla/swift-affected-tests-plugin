@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Points the package at release VERSION of swift-affected-tests: sets the
-# binary target's URL and checksum in Package.swift, and replaces
-# Plugins/AffectedTestsPlugin and Documentation with the release's; a release
-# without Documentation, as any before 0.2.0, leaves none. Nothing is copied by hand:
+# binary target's URL and checksum in Package.swift, sets the version the
+# README names, and replaces Plugins/AffectedTestsPlugin and Documentation
+# with the release's; a release without Documentation, as any before 0.2.0,
+# leaves none. Nothing is copied by hand:
 # the checksum comes from the release's SHA256SUMS, and the downloaded bundle
 # must match it. The update workflow runs it; so can anyone.
 #
@@ -58,11 +59,32 @@ for pattern in \
         exit 1
     fi
 done
+
+# The README names the version where it adds the plugin, in the output of
+# --version, a line of its own, and in the bundle's URL (row 75 of
+# swift-affected-tests). Scripts/check-readme-version.sh then checks that it
+# names no other.
+number='[0-9]+\.[0-9]+\.[0-9]+'
+from="(swift-affected-tests-plugin\\.git\", from: \")$number(\")"
+if (($(grep -cE "$from" README.md) != 1)); then
+    echo "error: the README doesn't add the plugin exactly once (/$from/)" >&2
+    exit 1
+fi
+if ! grep -qxE "$number" README.md; then
+    echo "error: the README shows no output of --version, a version on a line of its own" >&2
+    exit 1
+fi
 sed -E -i.orig \
     -e "s#url: \"https://github\\.com/snofla/swift-affected-tests/releases/download/[^\"]+\\.artifactbundle\\.zip\"#url: \"$url\"#" \
     -e "s#checksum: \"[0-9a-f]{64}\"#checksum: \"$checksum\"#" \
     Package.swift
 rm Package.swift.orig
+sed -E -i.orig \
+    -e "s#$from#\\1$version\\2#" \
+    -e "s#^$number\$#$version#" \
+    -e "s#(/releases/download/)$number(/affected-tests-)$number(\\.artifactbundle\\.zip)#\\1$version\\2$version\\3#g" \
+    README.md
+rm README.md.orig
 
 Scripts/fetch-release-plugin.sh "$version" "$scratch/release"
 rm -rf Plugins/AffectedTestsPlugin
@@ -71,5 +93,6 @@ rm -rf Documentation
 if [[ -d "$scratch/release/Documentation" ]]; then
     cp -R "$scratch/release/Documentation" Documentation
 fi
+Scripts/check-readme-version.sh
 
 echo "updated to release $version: $name, checksum $checksum"

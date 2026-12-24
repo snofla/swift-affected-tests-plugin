@@ -1,4 +1,5 @@
-# Checks that the plugin's source is the release's, and runs the plugin from a
+# Checks that the plugin's source is the release's, and that the README names
+# that release wherever it names the package's version, and runs the plugin from a
 # sample package that depends on this one, on macOS and on Linux, x86_64 and
 # aarch64: SwiftPM downloads the release's artifact bundle and the plugin runs
 # its tool. Runs on every pull request, every push to main and every version
@@ -30,6 +31,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Compare the plugin with the release's
         run: Scripts/check-plugin-source.sh
+      - name: Check the version the README names
+        run: Scripts/check-readme-version.sh
 
   update:
     name: Update script
@@ -37,7 +40,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Update to the release the package is at, which changes nothing
+      - name: Update to the release the package is at, which changes nothing, the README included
         run: |
           version="$(Scripts/package-version.sh)"
           Scripts/update-to-release.sh "$version"
