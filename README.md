@@ -41,7 +41,7 @@ Add the plugin to your `Package.swift`'s dependencies; no target needs it:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/snofla/swift-affected-tests-plugin.git", from: "0.2.0"),
+    .package(url: "https://github.com/snofla/swift-affected-tests-plugin.git", from: "0.3.0"),
 ],
 ```
 
@@ -49,7 +49,7 @@ Check that it runs:
 
 ```console
 $ swift package affected-tests --version
-0.2.0
+0.3.0
 ```
 
 ## Find the affected tests
@@ -195,8 +195,8 @@ $ rm -rf .build/artifacts && swift package affected-tests --version
 error: ArtifactsArchive info.json not found at '…/.build/artifacts/swift-affected-tests-plugin/AffectedTestsBinary/affected-tests.artifactbundle'
 $ rm -rf .build && swift package affected-tests --version
 …
-Fetched https://github.com/snofla/swift-affected-tests/releases/download/0.2.0/affected-tests-0.2.0.artifactbundle.zip from cache (2.52s)
-0.2.0
+Fetched https://github.com/snofla/swift-affected-tests/releases/download/0.3.0/affected-tests-0.3.0.artifactbundle.zip from cache (2.52s)
+0.3.0
 ```
 
 **Nothing is selected (`--skip .*`), although you changed something.** Run
