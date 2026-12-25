@@ -272,8 +272,18 @@ the release this package is at, copied from it with each update:
   [`model`](Documentation/model.md), the files `--model` reads; and
   [`ci`](Documentation/ci.md), how to set up a CI job.
 - [`overview.html`](Documentation/overview.html), how the tool finds what a
-  change affects, with diagrams. GitHub shows an HTML file as its source, so
-  open it from a clone of this repository.
+  change affects, with diagrams. GitHub shows an HTML file as its source:
+  read it [on swift-affected-tests' site](https://snofla.github.io/swift-affected-tests/Documentation/overview.html),
+  which shows its newest version, or open this copy from a clone.
+
+Beside `Documentation/`, also copied from the release:
+
+- [`CHANGELOG.md`](CHANGELOG.md), what each release changes. This package's
+  versions are the tool's, so it says what each version of this package
+  changes too.
+- [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md), from release 0.3.0 on: what costs
+  more than it should, with what was measured, such as this package's first
+  run.
 
 ## When to use swift-affected-tests instead
 

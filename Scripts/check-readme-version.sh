@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 version="$(Scripts/package-version.sh)"
 
 # Passages that name a release for what it brought, not as the package's.
-since=('From release 0.2.0 on')
+since=('From release 0.2.0 on' 'from release 0.3.0 on')
 
 text="$(< README.md)"
 for passage in "${since[@]}"; do

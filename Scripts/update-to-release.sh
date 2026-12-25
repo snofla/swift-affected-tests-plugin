@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Points the package at release VERSION of swift-affected-tests: sets the
 # binary target's URL and checksum in Package.swift, sets the version the
-# README names, and replaces Plugins/AffectedTestsPlugin and Documentation
-# with the release's; a release without Documentation, as any before 0.2.0,
-# leaves none. Nothing is copied by hand:
+# README names, and replaces Plugins/AffectedTestsPlugin, Documentation,
+# CHANGELOG.md and KNOWN-ISSUES.md with the release's; a release without one
+# of the documents, as any before 0.2.0 without Documentation, leaves none.
+# Nothing is copied by hand:
 # the checksum comes from the release's SHA256SUMS, and the downloaded bundle
 # must match it. The update workflow runs it; so can anyone.
 #
@@ -93,6 +94,12 @@ rm -rf Documentation
 if [[ -d "$scratch/release/Documentation" ]]; then
     cp -R "$scratch/release/Documentation" Documentation
 fi
+for document in CHANGELOG.md KNOWN-ISSUES.md; do
+    rm -f "$document"
+    if [[ -f "$scratch/release/$document" ]]; then
+        cp "$scratch/release/$document" "$document"
+    fi
+done
 Scripts/check-readme-version.sh
 
 echo "updated to release $version: $name, checksum $checksum"

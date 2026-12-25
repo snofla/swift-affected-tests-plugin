@@ -3,7 +3,10 @@
 # from the source archive of the release's tag, into DIRECTORY, as
 # DIRECTORY/Plugins/AffectedTestsPlugin, and the release's documents as
 # DIRECTORY/Documentation, when it has them: no release before 0.2.0 does
-# (row 74 there). DIRECTORY must not exist yet.
+# (row 74 there). The release's CHANGELOG.md and KNOWN-ISSUES.md go to
+# DIRECTORY too, each when the release has it: every release has the
+# changelog, and 0.3.0 is the first with the known issues. DIRECTORY must
+# not exist yet.
 #
 #   Scripts/fetch-release-plugin.sh VERSION DIRECTORY
 set -euo pipefail
@@ -36,6 +39,12 @@ if [[ ! -d "$directory/Plugins/AffectedTestsPlugin" ]]; then
 fi
 # The whole listing is read, not stopped at the first match, so that tar
 # doesn't fail on a closed pipe.
-if tar -tzf "$archive" | grep "^$root/Documentation/" > /dev/null; then
+listing="$(tar -tzf "$archive")"
+if grep "^$root/Documentation/" <<< "$listing" > /dev/null; then
     tar -xzf "$archive" -C "$directory" --strip-components=1 "$root/Documentation"
 fi
+for document in CHANGELOG.md KNOWN-ISSUES.md; do
+    if grep -qxF "$root/$document" <<< "$listing"; then
+        tar -xzf "$archive" -C "$directory" --strip-components=1 "$root/$document"
+    fi
+done
