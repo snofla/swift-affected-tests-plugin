@@ -17,8 +17,8 @@ let package = Package(
         // together.
         .binaryTarget(
             name: "AffectedTestsBinary",
-            url: "https://github.com/snofla/swift-affected-tests/releases/download/0.3.0/affected-tests-0.3.0.artifactbundle.zip",
-            checksum: "d28cf6cd75d3e8c5847991672f1cd02c69942cbdfbaf8d9254dba07aeb63eeae"
+            url: "https://github.com/snofla/swift-affected-tests/releases/download/0.4.0/affected-tests-0.4.0.artifactbundle.zip",
+            checksum: "a4ffed3d8a9fd967c768495833ee9bc22a2d73b85dfb0be7709525af7e1a886f"
         ),
         .plugin(
             name: "AffectedTestsPlugin",
