@@ -67,16 +67,31 @@ A TEST THAT RUNS A PROGRAM OF THE PACKAGE
   Check     A change to the program's sources selects ToolTests.
 
 A FILE THAT NO TARGET OWNS
-  Shows     warning: 1 changed file belongs to no target and was ignored:
+  Shows     Inside the package, every test runs: README.md belongs to no target
+            (unaffectedPaths in .affected-tests.json leaves it out). Outside it, or with
+            --ignore-unowned: warning: 1 changed file belongs to no target and was ignored:
             ../golden/hard.stdout
-  Why       Expected output, samples and scripts belong to no target, so no import reaches
-            them.
+  Why       Expected output, samples, scripts and documents belong to no target, so no
+            import reaches them, and a test may read them.
   Resolve   Map them to the tests that read them in an entry of .affected-tests.json:
             { "paths": ["../golden/**"], "testFiles": ["Tests/KitTests/OutputTests.swift"] }.
-            For files inside the package's folder, --run-all-on-unowned runs everything
-            instead. When the file affects no tests, as a README doesn't, name it in
-            "unaffectedPaths" instead, which ends the warning.
-  Check     A change to the file selects the tests the entry names.
+            When the file affects no tests, as a README doesn't, name it in
+            "unaffectedPaths" instead: { "unaffectedPaths": ["*.md", ".github"] }.
+  Check     A change to the file selects the tests the entry names, or none for one that
+            unaffectedPaths names.
+
+A TEST THAT READS A FILE BESIDE IT
+  Shows     Warning: Tests/KitTests/GoldenTests.swift uses #filePath, and no entry of
+            .affected-tests.json names it, so a change to a file it reads that way doesn't
+            select it (with --explain, --format explain and --format json)
+  Why       A test that finds a file through #filePath or #file reads it at run time, which no
+            import shows; a change to the file selects its own target's importers, or
+            nothing, but not this test.
+  Resolve   Map the paths it reads to it in an entry of .affected-tests.json:
+            { "paths": ["../golden/**"], "testFiles": ["Tests/KitTests/GoldenTests.swift"] }.
+            A test that reads only its own target's files needs none, since a change there
+            runs its whole target; an entry with those paths ends the warning.
+  Check     The warning is gone, and a change to the file selects the test.
 
 A FILE WHERE NO TEST NAMES COULD BE FOUND
   Shows     …: no test containers found, running the whole target
