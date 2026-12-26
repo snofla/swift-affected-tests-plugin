@@ -28,6 +28,7 @@ of its tests.
 - [Add it to your package](#add-it-to-your-package)
 - [Find the affected tests](#find-the-affected-tests)
 - [Run only those tests](#run-only-those-tests)
+- [Declare what a path affects](#declare-what-a-path-affects)
 - [The first run](#the-first-run)
 - [Troubleshooting](#troubleshooting)
 - [When to use swift-affected-tests instead](#when-to-use-swift-affected-tests-instead)
@@ -80,7 +81,9 @@ them, and why each test was chosen. Use it to look; leave it
 out when a script reads the output.
 
 When it can't tell what a change affects, the plugin runs everything, as for
-a change to `Package.swift`:
+a change to `Package.swift`, or to a file in your package's folder that
+belongs to no target and that [the map](#declare-what-a-path-affects)
+doesn't name:
 
 ```console
 $ swift package affected-tests --explain
@@ -99,7 +102,7 @@ output formats and the tool's limits are explained in
 Save the output first, so that an error stops the script, then read it into
 an array, so that the shell neither splits the pattern nor expands `.*`. Save
 it outside your repository: a new file in it counts as an untracked change,
-which, without `--base` and with `--run-all-on-unowned`, runs every test.
+which, without `--base`, runs every test.
 
 ```sh
 affected=$(mktemp)
@@ -111,7 +114,7 @@ swift test "${args[@]}"
 ```console
 $ swift test "${args[@]}"
 …
-✔ Test run with 2 tests in 1 suite passed after 0.002 seconds.
+✔ Test run with 3 tests in 1 suite passed after 0.001 seconds.
 ```
 
 macOS comes with bash 3.2, which has no `mapfile`. There, and in zsh, read
@@ -153,6 +156,90 @@ Two shortcuts look fine but aren't:
 
 To read the result from a program instead, use `--format json`. It holds the
 arguments as `swiftTestArguments`, and the reasons for each test target.
+
+## Declare what a path affects
+
+The plugin follows imports, so it doesn't see a test that reads a file. Say a
+test of `CoreTests` reads `data/expected.txt`, at the top of the repository,
+beside the package:
+
+```swift
+@Test func matchesTheExpectedSum() throws {
+    // The repository's data/expected.txt, four levels up from this file.
+    let file = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("data/expected.txt")
+    let expected = try String(contentsOf: file, encoding: .utf8)
+    #expect(add(2, 2) == Int(expected.trimmingCharacters(in: .whitespacesAndNewlines)))
+}
+```
+
+A change to that file selects nothing, and `--explain` warns of the test,
+because it uses `#filePath`:
+
+```console
+$ echo 5 > ../data/expected.txt
+$ swift package affected-tests --explain
+--skip
+.*
+No tests affected.
+Test declarations selected: 0 of 4
+Ignored (no target): ../data/expected.txt
+Warning: Tests/CoreTests/ExpectedSumTests.swift uses #filePath, and no entry of .affected-tests.json names it, so a change to a file it reads that way doesn't select it
+```
+
+Declare what the file affects in `.affected-tests.json`, at your package's
+root. Its `unaffectedPaths` names the files that affect no tests, such as
+the README:
+
+```json
+{
+  "entries": [
+    { "paths": ["../data/**"], "testFiles": ["Tests/CoreTests/ExpectedSumTests.swift"] }
+  ],
+  "unaffectedPaths": ["README.md"]
+}
+```
+
+Commit the map on its own: a change to it runs every test, as one to
+`Package.swift` does. Then a change to the data selects the test that reads
+it, and the warning is gone:
+
+```console
+$ echo 5 > ../data/expected.txt
+$ swift package affected-tests --explain
+--filter
+^CoreTests\.(?:matchesTheExpectedSum)\(
+Test declarations selected: 1 of 4
+CoreTests: matchesTheExpectedSum()
+  - Tests/CoreTests/ExpectedSumTests.swift: ../data/expected.txt changed, which .affected-tests.json maps with "../data/**" to it
+```
+
+Run as [above](#run-only-those-tests), `swift test` now runs that test, and
+it fails, as it should, since the data no longer matches:
+
+```console
+$ swift test "${args[@]}"
+…
+✘ Test matchesTheExpectedSum() recorded an issue at ExpectedSumTests.swift:12:5: Expectation failed: (add(2, 2) → 4) == (Int(expected.trimmingCharacters(in: .whitespacesAndNewlines)) → 5)
+```
+
+A change to the README now runs nothing, without a warning:
+
+```console
+$ echo more >> README.md
+$ swift package affected-tests --explain
+--skip
+.*
+No tests affected.
+Test declarations selected: 0 of 4
+```
+
+An entry's paths take `*`, `?` and `**`, and it can name test targets,
+with `testTargets`, instead of test files. `swift package affected-tests
+--help map` describes every key, and `--help cases` says which entry
+resolves each case where a test isn't selected or too much is.
 
 ## The first run
 
@@ -200,31 +287,14 @@ Fetched https://github.com/snofla/swift-affected-tests/releases/download/0.4.0/a
 ```
 
 **Nothing is selected (`--skip .*`), although you changed something.** Run
-with `--explain` to see what the plugin made of the change. A file outside
-every target, such as a README or a CI configuration, is ignored:
-
-```console
-$ swift package affected-tests --explain
---skip
-.*
-No tests affected.
-Test declarations selected: 0 of 3
-Ignored (no target): README.md
-```
-
-Without `--explain`, the plugin warns on standard error instead, when nothing
-is selected and a changed file was ignored:
-`warning: no tests selected; 1 changed file belongs to no target and was ignored: README.md`.
-
-Pass `--run-all-on-unowned` to run every test when such a file changes in
-your package's folder. A changed file outside that folder, such as data that
-your tests read from the top of the repository or a local package beside
-yours, is ignored with the option too, so run every test after such a
-change:
+with `--explain` to see what the plugin made of the change. A changed file
+outside your package's folder, such as data that your tests read from the
+top of the repository, or a local package beside yours, belongs to no target
+and is ignored:
 
 ```console
 $ echo 5 > ../data/expected.txt
-$ swift package affected-tests --run-all-on-unowned --explain
+$ swift package affected-tests --explain
 --skip
 .*
 No tests affected.
@@ -232,24 +302,44 @@ Test declarations selected: 0 of 3
 Ignored (no target): ../data/expected.txt
 ```
 
-Or declare what such a file affects in `.affected-tests.json`, at your
-package's root, and a change to it selects those tests:
-`swift package affected-tests --help map` says how.
+Without `--explain`, the plugin warns on standard error instead:
+`warning: no tests selected; 1 changed file belongs to no target and was ignored: ../data/expected.txt`.
+
+Declare what such a file affects in `.affected-tests.json`, and a change to
+it selects those tests: [Declare what a path affects](#declare-what-a-path-affects)
+shows how.
 
 Also check what you compared: without `--base`, only uncommitted and untracked
 changes count, so a change you've committed needs `--base origin/main`.
 
 **More is selected than you expected.** `--explain` says why. A change to
-`Package.swift` or `Package.resolved` runs every test. A test target's helper
+`Package.swift` or `Package.resolved` runs every test, and so does one to a
+file in your package's folder that belongs to no target, such as a README:
+
+```console
+$ echo more >> README.md
+$ swift package affected-tests --explain
+Run all tests: README.md belongs to no target (unaffectedPaths in .affected-tests.json leaves it out).
+Test declarations selected: 3 of 3
+Ignored (no target): README.md
+```
+
+Name such files in the map's `unaffectedPaths`, as
+[Declare what a path affects](#declare-what-a-path-affects) does, or pass
+`--ignore-unowned` to ignore them with a warning, as for a file outside the
+folder. A test target's helper
 or fixture file, or a test file whose tests can't be named, runs that whole
 test target. `swift package affected-tests --help cases` lists the cases,
 and how to narrow each, and swift-affected-tests' README lists the rules.
 
 **A test failed that wasn't selected.** Most often the test reads a file that
 no target holds, such as expected output or samples, or runs a program of
-your package, and no import shows that. Declare what such files affect in
-`.affected-tests.json`, and declare the program a dependency of the test
-target; `swift package affected-tests --help cases` says how, case by case.
+your package, and no import shows that. `--explain` warns of a test file
+that uses `#filePath` or `#file` and that the map doesn't name. Declare what
+such files affect in `.affected-tests.json`, as
+[Declare what a path affects](#declare-what-a-path-affects) shows, and
+declare the program a dependency of the test target;
+`swift package affected-tests --help cases` says how, case by case.
 
 **`error: no affected tests`, and the plugin exits with 1.** That's
 `--format regex` saying there is nothing to run: SwiftPM turns every
