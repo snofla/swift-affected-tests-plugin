@@ -62,10 +62,13 @@ differences:
   only admins and deploy keys create version tags, so the workflow pushes the
   tag with a deploy key with write access, whose private key is the secret
   `TAG_DEPLOY_KEY`; the Maintainer chose this on 2026-12-21, over the
-  Maintainer tagging by hand. A tag pushed with the key starts CI, whose Tag
-  job checks that it names the release `Package.swift` points at. If the
-  secret is missing, the workflow fails and says so; tag the merge commit by
-  hand then.
+  Maintainer tagging by hand. The tag names the release `Package.swift`
+  points at, since the workflow reads it from there. If the secret is
+  missing, the workflow fails and says so; tag the merge commit by hand then.
+- **CI runs on pull requests, and by hand from the Actions tab**, not on a
+  push to main or on a tag: the pull request's run has tested what the merge
+  brings, so a release's merge runs only the Tag workflow. Decided by the
+  Maintainer on 2026-12-27, after the merge of #16 started three runs.
 - **Setting up the key, once:** `ssh-keygen -t ed25519 -N "" -C tag-workflow
   -f tag-key`; add `tag-key.pub` under Settings, Deploy keys, with *Allow
   write access*; add the contents of `tag-key` as the Actions secret
