@@ -3,8 +3,10 @@
 # tagged already: merging the Update workflow's pull request is then the last
 # step of taking a release. The Version ruleset lets only admins and deploy
 # keys create version tags, so the tag is pushed with a deploy key that has
-# write access, kept in the secret TAG_DEPLOY_KEY. A tag pushed that way
-# starts CI, whose Tag job checks it again. Row 47 of swift-affected-tests.
+# write access, kept in the secret TAG_DEPLOY_KEY. The tag names the version
+# that Package.swift points at, which is what CI's Tag job checked when CI ran
+# on tags; the pull request's CI tested the commit. Row 47 of
+# swift-affected-tests.
 name: Tag
 
 on:

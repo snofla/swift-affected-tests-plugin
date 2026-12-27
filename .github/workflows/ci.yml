@@ -2,16 +2,14 @@
 # that release wherever it names the package's version, and runs the plugin from a
 # sample package that depends on this one, on macOS and on Linux, x86_64 and
 # aarch64: SwiftPM downloads the release's artifact bundle and the plugin runs
-# its tool. Runs on every pull request, every push to main and every version
-# tag, which must name the release that Package.swift points at, and by hand
-# from the Actions tab. On a pull request the Update workflow opens, GitHub
-# holds it until the Maintainer approves it.
+# its tool. Runs on every pull request, and by hand from the Actions tab; not
+# on a push to main or on a tag, since every change reaches main through a
+# pull request whose run the merge waits for, and the Tag workflow tags only
+# the version Package.swift points at. On a pull request the Update workflow
+# opens, GitHub holds it until the Maintainer approves it.
 name: CI
 
 on:
-  push:
-    branches: [main]
-    tags: ['[0-9]*']
   pull_request:
   workflow_dispatch:
 
@@ -54,24 +52,6 @@ jobs:
               exit 1
           fi
           git diff --exit-code
-
-  tag:
-    name: Tag
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check that the tag names the release Package.swift points at
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          version="$(Scripts/package-version.sh)"
-          if [[ "$TAG" != "$version" ]]; then
-              echo "::error::The tag $TAG is on a commit whose Package.swift points at release $version."
-              exit 1
-          fi
-          echo "The tag $TAG names the release Package.swift points at."
 
   macos:
     name: macOS
