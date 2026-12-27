@@ -6,7 +6,7 @@
 THE TOOL IN CI
 
 Select on pull requests only. A push to the main branch, and a release, run every test: what the
-tool can't see, such as a local path dependency, is caught there.
+tool can't see, such as a file a test reads that the map doesn't name, is caught there.
 
 1. GIVE THE CHECKOUT ITS HISTORY
   --base origin/main compares with the merge base of HEAD and origin/main, so the clone needs both,
@@ -75,4 +75,14 @@ CHECKING THE SELECTION
   Keep the full run on the main branch. A test that fails there, after a pull request whose
   selected run passed, is one the selection missed: affected-tests --help cases says how to
   resolve the usual causes.
+
+CHECKING THE PROJECT
+  affected-tests --check exits with 4 when a dependency can't be told for sure, which runs whole
+  every test target that depends on it, or when a path or an xcTestCases name of
+  .affected-tests.json matches nothing, and lists them. As a step of its own on pull requests, it
+  stops the one that brings one:
+    swift package affected-tests --check
+  Through the plugin, SwiftPM exits with 1 and names the 4. The plugin knows which package each
+  product comes from, so only the tool run directly finds a product name that two local packages
+  have.
 ```
