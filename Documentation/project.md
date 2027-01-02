@@ -43,10 +43,11 @@ For each kind:
 | Xcode project (row 87, not yet) | `project.pbxproj`, and probably its schemes and test plans, which decide which tests run | |
 
 `Package.resolved` is not a package's description: it pins the versions of the
-packages fetched from a URL, and doesn't define a target. The root's
-`Package.resolved` runs every test all the same, as a file of its own, since
-the root's build uses those versions. A local package's `Package.resolved`
-isn't used when the root is built.
+packages fetched from a URL, and doesn't define a target. A change to the
+root's selects the targets that its moved pins reach, through the products of
+other packages that each target uses, which the model holds (row 33), as
+[selection.md](selection.md#a-changed-packageresolved) says. A local
+package's `Package.resolved` isn't used when the root is built.
 
 So a unit sits between the other two levels:
 
@@ -111,7 +112,9 @@ The comparison is a guide, not a promise. Only SwiftPM is read today.
   readers resolve it to those targets, so a dependency always names a target.
 - **SwiftPM's package graph also holds packages fetched from a URL.** They are
   not units. Their files are not in the checkout, so no change can be in them;
-  a change of version shows in `Package.resolved`, which runs every test.
+  a change of version shows in `Package.resolved`. A target holds the products
+  it uses of them, and the plugin gives each one's package and the packages
+  that depends on, which a changed pin reaches.
 - **An Xcode workspace** would be the closest thing to a whole
   `Project.Model`: it holds projects, and packages by path, side by side. A
   project's schemes and test plans would be part of its description, since they
@@ -146,7 +149,8 @@ The comparison is a guide, not a promise. Only SwiftPM is read today.
 ```text
 Project.Model                the units of a project
 ├── root: Project.Unit       the unit whose tests are selected
-└── units: [Project.Unit]    the units it depends on, directly or not, each once
+├── units: [Project.Unit]    the units it depends on, directly or not, each once
+└── pluginsUnlisted          true when it lists no plugin target, and no use of one
 
 Project.Unit                 a part with its own description and its own targets
 ├── kind: Unit.Kind          what describes it: so far only .package
@@ -159,7 +163,8 @@ Project.Target               a module, its files, and what it depends on
 ├── kind: Target.Kind        library, executable, test, macro, plugin, snippet or other
 ├── directory, sources       absolute paths
 ├── dependencies             names of the targets it depends on, in any unit
-└── isInDynamicLibrary       true when a dynamic library product holds it
+├── isInDynamicLibrary       true when a dynamic library product holds it
+└── packageProducts          the products it uses of other packages, with theirs
 
 Project.Reader               reads a project from its root's folder
 └── Project.SwiftPackageReader   the reader for a Swift package
@@ -205,7 +210,8 @@ of root.
 ## Where a project comes from
 
 There are three ways, and all three give the same project for the same
-package.
+package, but for its build-tool plugins, which only the reader lists by
+default.
 
 1. **`Project.SwiftPackageReader`**, which the command uses by default. It runs
    `swift package describe --type json` in the root's folder, then in the
@@ -219,7 +225,10 @@ package.
 2. **The plugin**, which builds the project from SwiftPM's own context.
    `context.package.dependencies` lists the local packages, transitively, with
    their targets and files. It writes the project to a file and passes it to the
-   tool with `--model`.
+   tool with `--model`. The context shows no plugin target, and no target's use
+   of a plugin, so the project says `pluginsUnlisted`; with `--read-manifests`,
+   the reader adds them from `swift package dump-package`, as
+   [selection.md](selection.md#a-build-tool-plugin) says (row 32).
 3. **`--model <file>`**, which reads the file, in the format that the plugin
    writes, or as `describe`'s output for a package alone. The file's format is
    in [model.md](model.md), and `Project.Model` is `Codable` in that format.
@@ -231,9 +240,11 @@ changed file, in this order:
 
 1. **Build output** of any unit is left out.
 2. **A file that runs everything** does so. That is the root's description,
-   `Package.resolved`, the map `.affected-tests.json`, and the description of
-   any other unit, named by its path from the root, such as
-   `Run all tests: ../B/Package.swift changed.`
+   the map `.affected-tests.json`, and the description of any other unit,
+   named by its path from the root, such as
+   `Run all tests: ../B/Package.swift changed.` The root's `Package.resolved`
+   selects what its moved pins reach, and runs everything when that can't be
+   told.
 3. **The owning target** is looked up in every unit: the target that lists the
    file as a source, or else the one with the deepest folder that holds it.
 4. **A file that no target owns** goes to the tests that the map maps it to,
