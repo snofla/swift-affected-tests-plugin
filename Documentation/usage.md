@@ -14,6 +14,15 @@ cases.
 - **`--changed-files <file>`**: the paths in a file, one per line, for instance
   from your CI provider. See [Options](#options).
 
+A changed Swift file whose change touches only comments and white space is left
+out, with a [warning](#warnings). The tool compares it with its version at the
+merge base, or at `HEAD` without `--base`, and with what the change takes: the
+working tree, or `HEAD` with `--base` and no `--include-uncommitted`. A
+`--changed-files` list names no base, so its files are compared only when
+`--base` names one too, and outside git never.
+[selection.md](selection.md#leaving-out-a-change-to-comments) says what counts
+as a change to the code.
+
 ## Reading the output
 
 The default output, `--format args`, is one `swift test` argument per line:
@@ -106,6 +115,8 @@ Two ways to get it wrong:
 | `--format regex` | the regex alone; nothing and exit 0 to run all tests, nothing and exit **3** to run none |
 | `--format json` | the whole selection, with the reasons for each test target |
 | `--format explain` | the explanation, on standard output |
+| `--format targets` | one line for each test target that runs: its name, a tab, and its filter |
+| `--format targets-json` | the same, as one JSON object on each line |
 
 In the JSON:
 - `runAllReason`, present only when all tests must run, says why.
@@ -114,10 +125,32 @@ In the JSON:
 - `testDeclarations` is the count, as `{"selected": 739, "total": 1013}`.
 - `testTime`, present only with `--timings`, is the time in seconds, as
   `{"selected": 48.24, "total": 50.06, "timedTests": 1119, "untimed": 0}`.
+- Each of `testTargets` holds `tests`, present only when there are any: the
+  single tests and nested suites that the map's
+  [`tests`](selection.md#declaring-what-a-path-affects) names, as `swift test
+  list` names them within the module.
 - `ignoredFiles` lists the changed files no target owns, but for those the map's
   [`unaffectedPaths`](selection.md#declaring-what-a-path-affects) names.
+- `triviaOnlyFiles`, present only when there are any, lists the changed Swift
+  files whose change touches only comments and white space, which were left
+  out unless every test runs.
+- `changedPins`, present only when there are any and not every test runs,
+  lists the pins that a changed `Package.resolved` added, removed or moved:
+  each one's `package`, its identity, and the `targets` it reaches, as
+  [selection.md](selection.md#a-changed-packageresolved) says. `isSubgraph`,
+  present only when true, says that the model doesn't say what the packages
+  depend on, so `targets` are every target that uses another package's
+  product, and their subgraph runs.
+- `pluginFiles`, present only when there are any and not every test runs,
+  lists the changed files that may be a build-tool plugin's or its tool's, in a
+  model that doesn't list plugins, as the plugin's doesn't, for which every
+  test target runs whole, as
+  [selection.md](selection.md#a-build-tool-plugin) says.
 - `unusedXCTestCases`, present only when there are any, lists the names in the
   map's `xcTestCases` that match no class, superclass or extension of the test
+  targets.
+- `unusedTags`, present only when there are any, lists the tags in the map's
+  `alwaysRunTags` and `neverSkipTags` that mark no suite or test of the test
   targets.
 - `unmatchedPaths`, present only when there are any, lists the map's paths that
   match no file git tracks and no changed file.
@@ -127,6 +160,19 @@ In the JSON:
   "Tests/KitTests/GoldenTests.swift", "macros": ["#filePath"]}`; `through`,
   present only for a file that reaches a macro through a helper, lists the
   files that hold the macros, as `"through": ["Tests/Support/Files.swift"]`.
+
+`--format targets` and `--format targets-json` are for a runner that starts a
+`swift test` process for each test target (row 56). Each line holds the filter
+that runs the target's selected tests, the part of `--format regex`'s regex
+that names the target, as in `KitTests<tab>^KitTests\.(?:OutputTests)/`; a
+target that runs whole has `^KitTests\.`. When every test runs, every test
+target of the package runs whole, each on its line; when none runs, the output
+is empty. Both exit 0. A line of `--format targets-json` is
+`{"all":false,"filter":"^KitTests\\.(?:OutputTests)/","target":"KitTests"}`:
+`all` says whether the target runs whole. The targets that don't run are left
+out; `--format json` lists the ones that do, with their reasons.
+[Run only those tests](../README.md#run-only-those-tests) in the README shows a
+runner.
 
 Only `--format json`, `--format explain` and `--explain` count the test
 declarations, look for hidden inputs and read `--timings`, since that reads
@@ -139,7 +185,7 @@ tool directly.
 
 ## Warnings
 
-The tool warns on standard error, and keeps its output and exit status, in three
+The tool warns on standard error, and keeps its output and exit status, in six
 cases.
 
 **Changed files outside the package were ignored because no target owns them.**
@@ -164,6 +210,20 @@ a file, map it to them in
 [`.affected-tests.json`](selection.md#declaring-what-a-path-affects); if none
 do, as for a README, name it in the map's `unaffectedPaths`, and the tool leaves
 it out without a word.
+
+**Changed Swift files were left out because their changes touch only comments
+and white space.** A test that reads such a file as text isn't selected, so the
+warning names them, up to ten, as the one above does, and gives none when every
+test runs anyway:
+
+```
+warning: 1 changed Swift file changes only comments and white space and was left out: Sources/Kit/Kit.swift
+```
+
+`--explain` and `--format explain` list the files on their *Left out (comments
+and white space only)* line instead. If a test reads such a file, map the file
+to it in [`.affected-tests.json`](selection.md#declaring-what-a-path-affects):
+a file the map names always counts as changed.
 
 **A `--changed-files` list names no path inside the package.** The paths may be
 relative to another directory, or come from another checkout:
@@ -192,6 +252,36 @@ the case. Through the plugin, which knows each product's package, a product name
 never warns. [`--check`](#checking-the-project) lists each such dependency,
 whatever changed, with the test targets it runs whole.
 
+**A changed pin's reach can't be told for sure.** Without the plugin, the tool
+knows which products of other packages each target uses, but not what those
+packages depend on. A pin of `Package.resolved` that moved may then reach any
+target that uses another package's product, even where one target names its
+package: another package may depend on it. The test targets that depend on
+those run whole, and the warning comes on every run that moves a pin, with
+`--explain` too, as [selection.md](selection.md#a-changed-packageresolved) says:
+
+```
+warning: Package.resolved changed the pin of swift-collections, and the model doesn't give what packages depend on, so which of the targets that use another package's products it reaches is unknown: the test targets that depend on Cli, Core run whole
+```
+
+Through the plugin, which gives what each package depends on, a pin never warns.
+
+**A change may be a build-tool plugin's.** SwiftPM shows the plugin neither the
+package's plugin targets nor which targets use them, so, through the plugin, a
+change to an executable target, which may be a plugin's tool, or to a file in a
+package's `Plugins` folder, may reach any target. Every test target runs whole,
+and the warning comes on every run that changes such a file, as
+[selection.md](selection.md#a-build-tool-plugin) says:
+
+```
+warning: Sources/Gen/main.swift may be a build-tool plugin's or its tool's, and the model doesn't list which targets use plugins, which --read-manifests reads: every test target runs whole
+```
+
+With `--read-manifests`, the tool reads them from each package's manifest, and
+such a change selects what it reaches. When that fails, a warning says why,
+and every test target runs whole, as without it. Without the plugin,
+`describe` lists them, and such a change never warns.
+
 ## Checking the project
 
 `--check` reads the project and selects nothing. Whatever changed, it lists:
@@ -203,17 +293,18 @@ whatever changed, with the test targets it runs whole.
   directly or not, and the test targets that run whole when a change reaches it,
   as [Warnings](#warnings) says;
 - the paths of [`.affected-tests.json`](map.md) that match no file git tracks,
-  which aren't checked outside git, and the names of its `xcTestCases` that
-  match no class, superclass or extension of the test targets;
+  which aren't checked outside git, the names of its `xcTestCases` that match
+  no class, superclass or extension of the test targets, and the tags of its
+  `alwaysRunTags` and `neverSkipTags` that mark no suite or test;
 - the test files that use `#filePath` or `#file`, themselves or through a
   helper of another file, and that no entry of the map names; where there are
   none, it says that a test that reads a file by a path relative to the
   package's folder isn't seen.
 
-It exits with **4** when it finds an ambiguous dependency, or a path or a name
-of the map that matches nothing, and with 0 otherwise; the hidden inputs are
-listed, and fail nothing. A CI step fails on the pull request that brings one,
-rather than every run after it taking longer. On the sample of
+It exits with **4** when it finds an ambiguous dependency, or a path, a name or
+a tag of the map that matches nothing, and with 0 otherwise; the hidden inputs
+are listed, and fail nothing. A CI step fails on the pull request that brings
+one, rather than every run after it taking longer. On the sample of
 [KNOWN-ISSUES.md](../KNOWN-ISSUES.md#a-product-name-in-two-local-packages), with
 a map whose path matches no file, and with the line of the tool's own package
 left out, which the sample depends on to run the plugin:
@@ -232,6 +323,7 @@ Ambiguous dependencies: 1
 Paths of .affected-tests.json that match no file: 1
   "Fixtures/**"
 Names in xcTestCases of .affected-tests.json that match no class or extension: none
+Tags in alwaysRunTags and neverSkipTags of .affected-tests.json that mark no suite or test: none
 Test files with hidden inputs (#filePath or #file, themselves or through another file), which no entry of .affected-tests.json names: 1
   Tests/ACoreTests/PlainTests.swift: #filePath
 Check failed: 1 ambiguous dependency, 1 path that matches no file.
@@ -240,7 +332,8 @@ Check failed: 1 ambiguous dependency, 1 path that matches no file.
 `--format json` gives the same as one object: `units`, `ambiguities`, each with
 its `target`, `candidates`, `reason`, `subgraph` and `testTargets`,
 `unmatchedPaths`, absent when they weren't checked, `unusedXCTestCases`,
-`hiddenInputs`, `source`, which names what read the project, and `passed`.
+`unusedTags`, present only when there are any, `hiddenInputs`, `source`, which
+names what read the project, and `passed`.
 
 `--check` takes `--package-path`, `--model`, `--scanner` and `--format json`. An
 option that only selecting uses, and `--format regex`, are an error (exit 1),
@@ -253,16 +346,17 @@ the 3 of `--format regex`; its error line names the 4.
 
 | Option | What it does |
 |---|---|
-| `--base <ref>` | Take the commits since the merge base of `HEAD` and `<ref>`. |
+| `--base <ref>` | Take the commits since the merge base of `HEAD` and `<ref>`. With `--changed-files`, compare its Swift files with that merge base, to leave out a change to comments. |
 | `--include-uncommitted` | Also take uncommitted and untracked files; the default without `--base`. |
 | `--changed-files <file>` | Read the changed paths from a file, one per line; `-` reads standard input. |
 | `--package-path <dir>` | The package root; the current directory by default. |
 | `--model <file>` | Read the package, and the packages it depends on by path, from a file instead of running `swift package describe`. |
+| `--read-manifests` | Read the build-tool plugins, and the targets that use them, with `swift package dump-package` in each package, when the model doesn't list them, as the plugin's doesn't. [selection.md](selection.md#a-build-tool-plugin) says why. |
 | `--run-all-on-unowned` | The default: run everything when a changed file in the package belongs to no target, and the map neither maps it nor names it in `unaffectedPaths`. |
 | `--ignore-unowned` | Ignore such a file instead, and warn of it, as before 0.4.0. |
 | `--scanner syntax` | The default: read each Swift file's imports and tests from its syntax tree. |
 | `--scanner token` | Read them from its tokens, with no parser. |
-| `--format args`, `regex`, `json`, `explain` | The output, as [Other formats](#other-formats) says. |
+| `--format args`, `regex`, `json`, `explain`, `targets`, `targets-json` | The output, as [Other formats](#other-formats) says. |
 | `--explain` | Also write the explanation on standard error. |
 | `--timings <file>` | With `json`, `explain` or `--explain`, also say how long the selected tests took in a recorded run, from a file that `swift test --xunit-output` wrote; once for each file. |
 | `--check` | Check the project instead of selecting, as [Checking the project](#checking-the-project) says. |
